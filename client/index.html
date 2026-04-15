@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>案件・費用管理システム</title>
+  <link rel="stylesheet" href="./assets/css/reset.css">
+  <link rel="stylesheet" href="./assets/css/variables.css">
+  <link rel="stylesheet" href="./assets/css/layout.css">
+  <link rel="stylesheet" href="./assets/css/components.css">
+  <link rel="stylesheet" href="./assets/css/pages.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <p class="brand-eyebrow">PNL Management</p>
+        <h1>案件・費用管理</h1>
+      </div>
+      <nav class="nav">
+        <button class="nav-link is-active" data-view="dashboard">ダッシュボード</button>
+        <button class="nav-link" data-view="projects">案件一覧</button>
+        <button class="nav-link" data-view="expenses">費用一覧</button>
+      </nav>
+      <div class="sidebar-note">
+        <p>SQLite を使ったローカル運用向けの画面です。</p>
+        <p>案件と費用を一覧・登録・編集・削除できます。</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <p class="page-kicker">Client Scaffold</p>
+          <h2 id="page-title">ダッシュボード</h2>
+        </div>
+        <div class="topbar-actions">
+          <button class="secondary-button" id="refresh-button">再読み込み</button>
+        </div>
+      </header>
+
+      <section id="notification" class="notification is-hidden"></section>
+
+      <section id="view-dashboard" class="view is-active">
+        <div class="card-grid">
+          <article class="summary-card">
+            <span class="summary-label">案件件数</span>
+            <strong id="dashboard-project-count">-</strong>
+          </article>
+          <article class="summary-card">
+            <span class="summary-label">費用件数</span>
+            <strong id="dashboard-expense-count">-</strong>
+          </article>
+        </div>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h3>更新の新しい案件</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>案件番号</th>
+                  <th>案件名</th>
+                  <th>顧客</th>
+                  <th>ステータス</th>
+                  <th>更新日時</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-recent-projects"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-projects" class="view">
+        <section class="panel">
+          <div class="panel-header">
+            <h3>案件検索</h3>
+          </div>
+          <form id="project-search-form" class="search-form">
+            <label>
+              <span>案件番号</span>
+              <input type="text" name="project_no" placeholder="MM25-001">
+            </label>
+            <label>
+              <span>案件名</span>
+              <input type="text" name="project_name" placeholder="案件A">
+            </label>
+            <label>
+              <span>顧客名</span>
+              <select name="customer_organization_id" id="project-search-customer"></select>
+            </label>
+            <fieldset class="search-fieldset full-width">
+              <legend>ステータス</legend>
+              <div id="project-search-statuses" class="checkbox-group"></div>
+            </fieldset>
+            <div class="search-range">
+              <label>
+                <span>期限開始</span>
+                <input type="date" name="due_date_from">
+              </label>
+              <label>
+                <span>期限終了</span>
+                <input type="date" name="due_date_to">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="primary-button">検索</button>
+              <button type="button" class="secondary-button" id="project-search-reset">クリア</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h3>案件一覧</h3>
+            <button class="primary-button" id="open-project-create-modal">案件登録</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>案件番号</th>
+                  <th>案件名</th>
+                  <th>顧客</th>
+                  <th>担当者</th>
+                  <th>ステータス</th>
+                  <th>期限</th>
+                  <th>検収日</th>
+                  <th>目標直材</th>
+                  <th>費用総額</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="projects-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="project-detail-section" class="panel nested-detail is-hidden">
+          <div class="panel-header">
+            <div>
+              <p class="section-kicker">案件一覧 / 詳細</p>
+              <h3>案件詳細</h3>
+            </div>
+            <div class="topbar-actions">
+              <button class="secondary-button" id="edit-project-from-detail">案件編集</button>
+              <button class="danger-button" id="delete-project-from-detail">案件削除</button>
+              <button class="secondary-button" id="close-project-detail">一覧へ戻る</button>
+            </div>
+          </div>
+
+          <section class="detail-grid">
+            <article class="panel panel-sub">
+              <div class="panel-header">
+                <h3>案件基本情報</h3>
+              </div>
+              <dl id="project-detail-summary" class="detail-list"></dl>
+            </article>
+
+            <article class="panel panel-sub">
+              <div class="panel-header">
+                <h3>関係先</h3>
+              </div>
+              <ul id="project-detail-parties" class="tag-list"></ul>
+            </article>
+          </section>
+
+          <section class="panel panel-sub">
+            <div class="panel-header">
+              <h3>費用明細</h3>
+              <button class="primary-button" id="open-expense-create-from-detail">この案件に費用を追加</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>費目</th>
+                    <th>清算状況</th>
+                    <th>金額</th>
+                    <th>購入先</th>
+                    <th>追加日</th>
+                    <th>内容</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="project-detail-expenses"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </section>
+
+      <section id="view-expenses" class="view">
+        <section class="panel">
+          <div class="panel-header">
+            <h3>費用一覧</h3>
+            <button class="primary-button" id="open-expense-create-modal">費用登録</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>案件番号</th>
+                  <th>案件名</th>
+                  <th>費目</th>
+                  <th>清算状況</th>
+                  <th>金額</th>
+                  <th>購入先</th>
+                  <th>追加日</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="expenses-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="project-create-modal" class="modal-overlay is-hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div>
+          <p class="section-kicker">案件一覧 / フォーム</p>
+          <h3 id="project-form-title">案件登録フォーム</h3>
+        </div>
+        <button class="secondary-button" id="close-project-create-modal">閉じる</button>
+      </div>
+      <form id="project-create-form" class="entry-form">
+        <p class="form-note full-width">`必須` が付いた項目は入力が必要です。</p>
+        <label>
+          <span>案件番号 <strong class="required-badge">必須</strong></span>
+          <input type="text" name="project_no" required placeholder="MM25-002">
+        </label>
+        <label>
+          <span>案件名 <strong class="required-badge">必須</strong></span>
+          <input type="text" name="project_name" required placeholder="案件B">
+        </label>
+        <label>
+          <span>顧客 <strong class="required-badge">必須</strong></span>
+          <div class="inline-form-control">
+            <select name="customer_organization_id" id="project-form-customer" required></select>
+            <button type="button" class="secondary-button" id="open-customer-create-modal">顧客を追加</button>
+          </div>
+        </label>
+        <label>
+          <span>担当者 <strong class="required-badge">必須</strong></span>
+          <select name="person_in_charge_user_id" id="project-form-user" required></select>
+        </label>
+        <label>
+          <span>ステータス <strong class="required-badge">必須</strong></span>
+          <select name="project_status_id" id="project-form-status" required></select>
+        </label>
+        <label>
+          <span>期限</span>
+          <input type="date" name="due_date">
+        </label>
+        <label>
+          <span>検収日</span>
+          <input type="date" name="inspection_date">
+        </label>
+        <label>
+          <span>見積金額</span>
+          <input type="number" name="estimated_amount" min="0" step="1" placeholder="10000000">
+        </label>
+        <label>
+          <span>受注金額</span>
+          <input type="number" name="ordered_amount" min="0" step="1" placeholder="10000000">
+        </label>
+        <label>
+          <span>目標直材</span>
+          <input type="number" name="target_direct_cost" min="0" step="1" placeholder="8000000">
+        </label>
+        <label class="full-width">
+          <span>説明</span>
+          <textarea name="description" rows="4" placeholder="案件の概要を入力"></textarea>
+        </label>
+        <div class="form-actions full-width">
+          <button type="submit" class="primary-button" id="project-form-submit">案件を登録</button>
+          <button type="button" class="secondary-button" id="project-create-reset">入力をクリア</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="expense-create-modal" class="modal-overlay is-hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div>
+          <p class="section-kicker">費用一覧 / フォーム</p>
+          <h3 id="expense-form-title">費用登録フォーム</h3>
+        </div>
+        <button class="secondary-button" id="close-expense-create-modal">閉じる</button>
+      </div>
+      <form id="expense-create-form" class="entry-form">
+        <p class="form-note full-width">`必須` が付いた項目は入力が必要です。</p>
+        <label>
+          <span>対象案件 <strong class="required-badge">必須</strong></span>
+          <select name="project_id" id="expense-form-project" required></select>
+        </label>
+        <label>
+          <span>費目 <strong class="required-badge">必須</strong></span>
+          <select name="expense_category_id" id="expense-form-category" required></select>
+        </label>
+        <label>
+          <span>清算状況 <strong class="required-badge">必須</strong></span>
+          <select name="expense_status_id" id="expense-form-status" required></select>
+        </label>
+        <label>
+          <span>金額 <strong class="required-badge">必須</strong></span>
+          <input type="number" name="amount" min="1" step="1" required placeholder="100000">
+        </label>
+        <label>
+          <span>購入先 <strong class="required-badge">必須</strong></span>
+          <select name="purchase_organization_id" id="expense-form-organization" required></select>
+        </label>
+        <label>
+          <span>登録者 <strong class="required-badge">必須</strong></span>
+          <select name="created_by" id="expense-form-user" required></select>
+        </label>
+        <label>
+          <span>追加日 <strong class="required-badge">必須</strong></span>
+          <input type="date" name="added_date" required>
+        </label>
+        <label>
+          <span>清算日</span>
+          <input type="date" name="settlement_date">
+        </label>
+        <label>
+          <span>発生日</span>
+          <input type="date" name="expense_date">
+        </label>
+        <label class="full-width">
+          <span>内容説明</span>
+          <textarea name="description" rows="4" placeholder="費用の内容を入力"></textarea>
+        </label>
+        <div class="form-actions full-width">
+          <button type="submit" class="primary-button" id="expense-form-submit">費用を登録</button>
+          <button type="button" class="secondary-button" id="expense-create-reset">入力をクリア</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="customer-create-modal" class="modal-overlay is-hidden">
+    <div class="modal-card modal-card-narrow">
+      <div class="panel-header">
+        <div>
+          <p class="section-kicker">案件フォーム / 顧客登録</p>
+          <h3>顧客データ登録</h3>
+        </div>
+        <button class="secondary-button" id="close-customer-create-modal">閉じる</button>
+      </div>
+      <form id="customer-create-form" class="entry-form">
+        <p class="form-note full-width">`必須` が付いた項目は入力が必要です。</p>
+        <label>
+          <span>顧客名 <strong class="required-badge">必須</strong></span>
+          <input type="text" name="organization_name" required placeholder="新規顧客株式会社">
+        </label>
+        <label>
+          <span>顧客名カナ</span>
+          <input type="text" name="organization_kana" placeholder="シンキコキャクカブシキガイシャ">
+        </label>
+        <label>
+          <span>郵便番号</span>
+          <input type="text" name="postal_code" placeholder="100-0001">
+        </label>
+        <label>
+          <span>電話番号</span>
+          <input type="text" name="phone" placeholder="03-1234-5678">
+        </label>
+        <label class="full-width">
+          <span>住所</span>
+          <input type="text" name="address" placeholder="東京都千代田区...">
+        </label>
+        <label class="full-width">
+          <span>メールアドレス</span>
+          <input type="email" name="email" placeholder="contact@example.com">
+        </label>
+        <label class="full-width">
+          <span>備考</span>
+          <textarea name="remarks" rows="3" placeholder="補足情報を入力"></textarea>
+        </label>
+        <div class="form-actions full-width">
+          <button type="submit" class="primary-button">顧客を登録</button>
+          <button type="button" class="secondary-button" id="customer-create-reset">入力をクリア</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+export const store = {
+  activeView: "dashboard",
+  selectedProjectId: null,
+  currentProjectFilters: {
+    project_no: "",
+    project_name: "",
+    customer_organization_id: "",
+    project_status_ids: [],
+    due_date_from: "",
+    due_date_to: "",
+  },
+  dashboard: null,
+  projects: [],
+  expenses: [],
+  projectDetail: null,
+  projectFormOptions: {
+    organizations: [],
+    users: [],
+    statuses: [],
+  },
+  expenseFormOptions: {
+    projects: [],
+    categories: [],
+    statuses: [],
+    organizations: [],
+    users: [],
+  },
+  editingProjectId: null,
+  editingExpenseId: null,
+};

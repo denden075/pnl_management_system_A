@@ -1,0 +1,16 @@
+.page-kicker {
+  margin: 0 0 6px;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.link-button {
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}

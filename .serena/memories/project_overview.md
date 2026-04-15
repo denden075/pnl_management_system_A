@@ -1,0 +1,15 @@
+# Project Overview
+- Project name: pnl_management_system_A
+- Workspace path: D:\\work\\develop\\pnl_management_system_A
+- Purpose: SQLite をバックエンドにした案件・費用管理のローカル Web アプリ。案件一覧、案件詳細、費用一覧、案件登録、費用登録、編集、削除をブラウザから操作できる。
+- Tech stack: Browser (HTML/CSS/Vanilla JavaScript), Python standard-library HTTP server, SQLite.
+- Main directories:
+  - `client/`: フロントエンド。`index.html` と `assets/css`, `assets/js` 配下の UI 実装。
+  - `server/`: `app.py` に API と静的ファイル配信を実装。
+  - `database/`: `schema.sql` と実 DB `pnl_management_system.db`。
+  - `Docs/`: DB 設計書とクライアントアプリ設計書。
+  - `.serena/`: Serena のプロジェクト設定とメモ。
+- Current state: 案件と費用の一覧・詳細・登録・編集・削除が一通り実装済み。案件詳細は案件一覧配下で表示され、詳細からその案件の費用登録もできる。
+- Data model notes: `projects` は論理削除、`expense_items` は物理削除で扱っている。`projects.target_direct_cost` を追加済み。
+- Runtime: `python server/app.py` で `http://127.0.0.1:8000` を起動するローカル構成。
+- Notes: PowerShell の表示では日本語が文字化けして見えることがあるが、UTF-8 のファイル内容や API 応答自体は正常な前提で扱う。

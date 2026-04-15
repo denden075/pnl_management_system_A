@@ -1,0 +1,505 @@
+````markdown
+# 案件・費用管理システム DB設計書
+
+## 1. 文書概要
+
+### 1.1 目的
+本書は、受注案件および案件に紐づく費用を管理するシステムのデータベース設計を定義することを目的とする。
+
+### 1.2 対象範囲
+本設計書の対象は以下とする。
+
+- 案件情報の管理
+- 案件に紐づく費用明細の管理
+- 顧客、商社、購入先などの組織情報管理
+- 案件・経費の添付ファイルパス管理
+- ユーザー、権限、部署の管理
+
+### 1.3 前提
+- 案件は受注案件を管理対象とする
+- 費用は案件ごとに明細単位で登録する
+- 添付ファイルはDB本体には保存せず、保存先パスのみ保持する
+- 費目、案件ステータス、費用清算状況はマスタ管理とする
+- 案件削除は論理削除で管理する
+
+## 2. 要件整理
+
+### 2.1 案件管理
+案件では以下を管理する。
+
+- 案件番号
+- 案件名
+- 顧客
+- 期限
+- 検収日
+- 担当者
+- 作成日
+- 説明
+- 見積金額
+- 受注金額
+- 目標直材
+- ステータス
+- 論理削除フラグ
+
+案件ステータスは以下を想定する。
+
+- 見積り
+- 進行中
+- 完了
+- 失注
+
+### 2.2 費用管理
+費用では以下を管理する。
+
+- 案件
+- 金額
+- 費目
+- 購入先
+- 追加日
+- 清算日
+- 清算状況
+- 内容説明
+
+費用清算状況は以下を想定する。
+
+- 入着待ち
+- 経費精算待ち
+- 清算済み
+
+### 2.3 関係先管理
+案件には以下の関係先を紐づけられるようにする。
+
+- 顧客
+- エンドユーザー
+- 商社
+- 営業担当者
+
+### 2.4 添付管理
+案件に対して以下を管理する。
+
+- 見積書
+- 注文書
+
+経費に対して以下を管理する。
+
+- 請求書
+- 領収書
+
+### 2.5 ユーザー管理
+ユーザーでは以下を管理する。
+
+- ログインID
+- 氏名
+- メールアドレス
+- 権限
+- 所属部署
+- 最終ログイン日時
+- 有効フラグ
+
+権限は以下を想定する。
+
+- 管理者
+- 利用者
+
+## 3. 設計方針
+
+### 3.1 基本方針
+- 案件を中心テーブルとして設計する
+- 費用は案件に対する子テーブルとして明細管理する
+- 費目、案件ステータス、費用清算状況、権限、部署はマスタ化する
+- 顧客、商社、購入先などの会社情報は組織マスタに統一する
+- 案件費用総額は明細の合計から算出する
+
+### 3.2 論理削除
+案件は物理削除せず、論理削除フラグで管理する。
+
+### 3.3 集計方針
+案件ごとの費用総額は保存せず、費用明細から集計する。  
+これにより、費用明細の修正時でも整合性を保ちやすくする。
+
+## 4. テーブル一覧
+
+| テーブル名 | 内容 |
+|---|---|
+| roles | 権限マスタ |
+| departments | 部署マスタ |
+| users | ユーザー |
+| organizations | 組織マスタ |
+| project_statuses | 案件ステータスマスタ |
+| expense_categories | 費目マスタ |
+| expense_statuses | 費用清算状況マスタ |
+| projects | 案件 |
+| project_parties | 案件関係先 |
+| expense_items | 費用明細 |
+| project_documents | 案件添付 |
+| expense_documents | 費用添付 |
+
+## 5. テーブル定義
+
+### 5.1 roles
+権限マスタを管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| role_id | BIGINT | ○ | ○ |  | 権限ID |
+| role_code | VARCHAR(50) | ○ |  |  | 権限コード |
+| role_name | VARCHAR(100) | ○ |  |  | 権限名 |
+| sort_order | INT | ○ |  |  | 表示順 |
+
+### 5.2 departments
+所属部署を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| department_id | BIGINT | ○ | ○ |  | 部署ID |
+| department_code | VARCHAR(50) | ○ |  |  | 部署コード |
+| department_name | VARCHAR(100) | ○ |  |  | 部署名 |
+| sort_order | INT | ○ |  |  | 表示順 |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+| created_at | TIMESTAMP | ○ |  |  | 作成日時 |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+### 5.3 users
+ユーザー情報を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| user_id | BIGINT | ○ | ○ |  | ユーザーID |
+| login_id | VARCHAR(255) | ○ |  |  | ログインID |
+| user_name | VARCHAR(100) | ○ |  |  | 氏名 |
+| email | VARCHAR(255) |  |  |  | メールアドレス |
+| role_id | BIGINT | ○ |  | roles.role_id | 権限ID |
+| department_id | BIGINT |  |  | departments.department_id | 所属部署ID |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+| last_login_at | TIMESTAMP |  |  |  | 最終ログイン日時 |
+| created_at | TIMESTAMP | ○ |  |  | 作成日時 |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+補足事項
+
+- `login_id` はメールアドレスなどの文字列を許容する
+- `department_id` は任意入力のためNULL可とする
+
+### 5.4 organizations
+顧客、商社、購入先などの組織を統一管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| organization_id | BIGINT | ○ | ○ |  | 組織ID |
+| organization_name | VARCHAR(200) | ○ |  |  | 組織名 |
+| organization_kana | VARCHAR(200) |  |  |  | 組織名かな |
+| organization_type | VARCHAR(50) | ○ |  |  | 組織種別 |
+| postal_code | VARCHAR(20) |  |  |  | 郵便番号 |
+| address | VARCHAR(500) |  |  |  | 住所 |
+| phone | VARCHAR(50) |  |  |  | 電話番号 |
+| email | VARCHAR(255) |  |  |  | メールアドレス |
+| remarks | TEXT |  |  |  | 備考 |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+| created_at | TIMESTAMP | ○ |  |  | 作成日時 |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+### 5.5 project_statuses
+案件ステータスを管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| project_status_id | BIGINT | ○ | ○ |  | 案件ステータスID |
+| status_code | VARCHAR(50) | ○ |  |  | ステータスコード |
+| status_name | VARCHAR(100) | ○ |  |  | ステータス名 |
+| sort_order | INT | ○ |  |  | 表示順 |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+
+初期値例
+
+| status_code | status_name |
+|---|---|
+| ESTIMATING | 見積り |
+| IN_PROGRESS | 進行中 |
+| COMPLETED | 完了 |
+| LOST | 失注 |
+
+### 5.6 expense_categories
+費目を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| expense_category_id | BIGINT | ○ | ○ |  | 費目ID |
+| category_code | VARCHAR(50) | ○ |  |  | 費目コード |
+| category_name | VARCHAR(100) | ○ |  |  | 費目名 |
+| sort_order | INT | ○ |  |  | 表示順 |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+| created_at | TIMESTAMP | ○ |  |  | 作成日時 |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+### 5.7 expense_statuses
+費用の清算状況を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| expense_status_id | BIGINT | ○ | ○ |  | 費用清算状況ID |
+| status_code | VARCHAR(50) | ○ |  |  | 状況コード |
+| status_name | VARCHAR(100) | ○ |  |  | 状況名 |
+| sort_order | INT | ○ |  |  | 表示順 |
+| is_active | BOOLEAN | ○ |  |  | 有効フラグ |
+
+初期値例
+
+| status_code | status_name |
+|---|---|
+| WAITING_FOR_ARRIVAL | 入着待ち |
+| WAITING_FOR_REIMBURSEMENT | 経費精算待ち |
+| SETTLED | 清算済み |
+
+### 5.8 projects
+案件本体を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| project_id | BIGINT | ○ | ○ |  | 案件ID |
+| project_no | VARCHAR(50) | ○ |  |  | 案件番号 |
+| project_name | VARCHAR(200) | ○ |  |  | 案件名 |
+| customer_organization_id | BIGINT | ○ |  | organizations.organization_id | 顧客組織ID |
+| due_date | DATE |  |  |  | 期限 |
+| inspection_date | DATE |  |  |  | 検収日 |
+| person_in_charge_user_id | BIGINT | ○ |  | users.user_id | 担当者ユーザーID |
+| project_status_id | BIGINT | ○ |  | project_statuses.project_status_id | 案件ステータスID |
+| estimated_amount | DECIMAL(15,2) |  |  |  | 見積金額 |
+| ordered_amount | DECIMAL(15,2) |  |  |  | 受注金額 |
+| target_direct_cost | DECIMAL(15,2) |  |  |  | 目標直材 |
+| description | TEXT |  |  |  | 説明 |
+| created_date | DATE | ○ |  |  | 作成日 |
+| created_by | BIGINT | ○ |  | users.user_id | 作成者ユーザーID |
+| is_deleted | BOOLEAN | ○ |  |  | 論理削除フラグ |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+補足事項
+
+- `project_no` は社内共通採番を格納する
+- `is_deleted` の初期値は `FALSE` を想定する
+
+### 5.9 project_parties
+案件に紐づく関係先を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| project_party_id | BIGINT | ○ | ○ |  | 案件関係先ID |
+| project_id | BIGINT | ○ |  | projects.project_id | 案件ID |
+| party_role | VARCHAR(50) | ○ |  |  | 関係区分 |
+| organization_id | BIGINT |  |  | organizations.organization_id | 組織ID |
+| party_name | VARCHAR(200) |  |  |  | 名称補助欄 |
+| remarks | TEXT |  |  |  | 備考 |
+
+関係区分例
+
+| party_role | 説明 |
+|---|---|
+| END_USER | エンドユーザー |
+| TRADING_COMPANY | 商社 |
+| SALES_REP | 営業担当者 |
+
+### 5.10 expense_items
+案件に紐づく費用明細を管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| expense_item_id | BIGINT | ○ | ○ |  | 費用明細ID |
+| project_id | BIGINT | ○ |  | projects.project_id | 案件ID |
+| expense_category_id | BIGINT | ○ |  | expense_categories.expense_category_id | 費目ID |
+| expense_status_id | BIGINT | ○ |  | expense_statuses.expense_status_id | 清算状況ID |
+| amount | DECIMAL(15,2) | ○ |  |  | 金額 |
+| purchase_organization_id | BIGINT | ○ |  | organizations.organization_id | 購入先組織ID |
+| added_date | DATE | ○ |  |  | 追加日 |
+| settlement_date | DATE |  |  |  | 清算日 |
+| expense_date | DATE |  |  |  | 発生日 |
+| description | TEXT |  |  |  | 内容説明 |
+| created_by | BIGINT | ○ |  | users.user_id | 作成者ユーザーID |
+| created_at | TIMESTAMP | ○ |  |  | 作成日時 |
+| updated_at | TIMESTAMP | ○ |  |  | 更新日時 |
+
+補足事項
+
+- 清算前は `settlement_date` をNULL可とする
+- 案件ごとの費用総額は本テーブルの集計で算出する
+
+### 5.11 project_documents
+案件に紐づく添付ファイルを管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| project_document_id | BIGINT | ○ | ○ |  | 案件添付ID |
+| project_id | BIGINT | ○ |  | projects.project_id | 案件ID |
+| document_type | VARCHAR(50) | ○ |  |  | 書類種別 |
+| file_name | VARCHAR(255) | ○ |  |  | ファイル名 |
+| file_path | VARCHAR(1000) | ○ |  |  | 保存先パス |
+| uploaded_at | TIMESTAMP | ○ |  |  | 登録日時 |
+| uploaded_by | BIGINT | ○ |  | users.user_id | 登録者ユーザーID |
+| remarks | TEXT |  |  |  | 備考 |
+
+書類種別例
+
+| document_type | 説明 |
+|---|---|
+| ESTIMATE | 見積書 |
+| PURCHASE_ORDER | 注文書 |
+
+### 5.12 expense_documents
+費用明細に紐づく添付ファイルを管理する。
+
+| カラム名 | 型 | 必須 | 主キー | 外部キー | 説明 |
+|---|---|---|---|---|---|
+| expense_document_id | BIGINT | ○ | ○ |  | 経費添付ID |
+| expense_item_id | BIGINT | ○ |  | expense_items.expense_item_id | 費用明細ID |
+| document_type | VARCHAR(50) | ○ |  |  | 書類種別 |
+| file_name | VARCHAR(255) | ○ |  |  | ファイル名 |
+| file_path | VARCHAR(1000) | ○ |  |  | 保存先パス |
+| uploaded_at | TIMESTAMP | ○ |  |  | 登録日時 |
+| uploaded_by | BIGINT | ○ |  | users.user_id | 登録者ユーザーID |
+| remarks | TEXT |  |  |  | 備考 |
+
+書類種別例
+
+| document_type | 説明 |
+|---|---|
+| INVOICE | 請求書 |
+| RECEIPT | 領収書 |
+
+## 6. リレーション定義
+
+### 6.1 主なリレーション
+- roles 1 : N users
+- departments 1 : N users
+- organizations 1 : N projects
+- users 1 : N projects
+- project_statuses 1 : N projects
+- projects 1 : N project_parties
+- organizations 1 : N project_parties
+- projects 1 : N expense_items
+- expense_categories 1 : N expense_items
+- expense_statuses 1 : N expense_items
+- organizations 1 : N expense_items
+- projects 1 : N project_documents
+- expense_items 1 : N expense_documents
+
+### 6.2 ER図
+```mermaid
+erDiagram
+    ROLES ||--o{ USERS : has
+    DEPARTMENTS ||--o{ USERS : belongs_to
+    ORGANIZATIONS ||--o{ PROJECTS : customer
+    USERS ||--o{ PROJECTS : person_in_charge
+    PROJECT_STATUSES ||--o{ PROJECTS : status
+    PROJECTS ||--o{ PROJECT_PARTIES : has
+    ORGANIZATIONS ||--o{ PROJECT_PARTIES : related_to
+    PROJECTS ||--o{ EXPENSE_ITEMS : has
+    EXPENSE_CATEGORIES ||--o{ EXPENSE_ITEMS : category
+    EXPENSE_STATUSES ||--o{ EXPENSE_ITEMS : status
+    ORGANIZATIONS ||--o{ EXPENSE_ITEMS : vendor
+    PROJECTS ||--o{ PROJECT_DOCUMENTS : has
+    EXPENSE_ITEMS ||--o{ EXPENSE_DOCUMENTS : has
+````
+
+## 7. 制約・運用ルール
+
+### 7.1 一意制約
+
+以下は一意制約を設定する。
+
+* `users.login_id`
+* `projects.project_no`
+* `roles.role_code`
+* `departments.department_code`
+* `project_statuses.status_code`
+* `expense_categories.category_code`
+* `expense_statuses.status_code`
+
+### 7.2 必須ルール
+
+主な必須項目は以下とする。
+
+* ユーザー
+  `login_id`, `user_name`, `role_id`
+* 案件
+  `project_no`, `project_name`, `customer_organization_id`, `person_in_charge_user_id`, `project_status_id`, `created_date`, `created_by`
+* 費用
+  `project_id`, `expense_category_id`, `expense_status_id`, `amount`, `purchase_organization_id`, `added_date`, `created_by`
+
+### 7.3 論理削除ルール
+
+* 案件削除時は `projects.is_deleted = TRUE` とする
+* 通常の案件一覧では `is_deleted = FALSE` のみ表示する
+* 物理削除は原則行わない
+
+## 8. 想定される検索・集計
+
+### 8.1 案件検索
+
+* 顧客別の案件一覧
+* 検収月別の案件一覧
+* ステータス別の案件一覧
+* 担当者別の案件一覧
+
+### 8.2 費用検索
+
+* 案件別の費用一覧
+* 費目別の費用一覧
+* 清算状況別の費用一覧
+* 購入先別の費用一覧
+
+### 8.3 集計例
+
+* 案件ごとの費用総額
+* 顧客ごとの案件件数
+* 月別の検収件数
+* 案件ごとの見積金額、受注金額、目標直材、費用総額比較
+
+## 9. 初期マスタデータ
+
+### 9.1 roles
+
+| role_code | role_name | sort_order |
+| --------- | --------- | ---------- |
+| ADMIN     | 管理者       | 1          |
+| USER      | 利用者       | 2          |
+
+### 9.2 project_statuses
+
+| status_code | status_name | sort_order |
+| ----------- | ----------- | ---------- |
+| ESTIMATING  | 見積り         | 1          |
+| IN_PROGRESS | 進行中         | 2          |
+| COMPLETED   | 完了          | 3          |
+| LOST        | 失注          | 4          |
+
+### 9.3 expense_statuses
+
+| status_code               | status_name | sort_order |
+| ------------------------- | ----------- | ---------- |
+| WAITING_FOR_ARRIVAL       | 入着待ち        | 1          |
+| WAITING_FOR_REIMBURSEMENT | 経費精算待ち      | 2          |
+| SETTLED                   | 清算済み        | 3          |
+
+## 10. 今後の実装検討事項
+
+### 10.1 今後追加を検討できる項目
+
+* 案件の更新履歴
+* 費用明細の変更履歴
+* 案件削除者、削除日時
+* 添付ファイルの種別マスタ化
+* 営業担当者をユーザー管理と連動させる構成への拡張
+
+### 10.2 次工程
+
+本設計書をもとに、次工程として以下を実施する。
+
+* 物理設計
+* DDL作成
+* インデックス設計
+* 画面設計
+* 入力チェック仕様作成
+
+```
+
+必要なら次に、これを  
+**「そのまま保存できる .md ファイル向けの体裁」に少し整えて再出力**することもできます。
+```
